@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rentabilidad de Conductores Uber | Dashboard</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--black:#000;--dark:#1a1a1a;--lime:#06d6a0;--gray:#6c757d;--accent:#06d6a0;--orange:#ff9f1c;--red:#e63946;--bg:#f8f9fa;--shadow:0 4px 20px rgba(0,0,0,.08)}
+body{background:var(--bg);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;color:#222}
+.topbar{background:linear-gradient(135deg,#000,#1a1a1a);color:#fff;padding:2.2rem 0;text-align:center}
+.topbar h1{font-size:2.2rem;font-weight:800;margin:0;letter-spacing:-.5px}
+.kpi-card{background:#fff;border-radius:12px;padding:1rem;box-shadow:var(--shadow);border-left:4px solid var(--lime);height:100%;transition:transform .15s}
+.kpi-card:hover{transform:translateY(-2px)}
+.kpi-card .l{font-size:.7rem;text-transform:uppercase;letter-spacing:.4px;color:#888;margin-bottom:1px}
+.kpi-card .v{font-size:1.35rem;font-weight:700;color:#000}
+.kpi-card .s{font-size:.7rem;color:#888;margin-top:1px}
+.kpi-card.accent{border-left-color:var(--accent)}
+.kpi-card.warn{border-left-color:var(--orange)}
+.kpi-card.danger{border-left-color:var(--red)}
+.kpi-card.info{border-left-color:var(--gray)}
+.chart-card{background:#fff;border-radius:12px;padding:1rem;box-shadow:var(--shadow);height:100%}
+.chart-card .ct{font-size:.8rem;font-weight:600;color:#000;margin-bottom:.4rem;display:flex;align-items:center;gap:.5rem}
+.chart-card .ct i{color:var(--lime);width:16px}
+.boxplot-wrap{position:relative;height:70px;margin:1.5rem 1rem 2rem}
+.boxplot-wrap .ln{position:absolute;height:3px;background:#444;top:50%;transform:translateY(-50%)}
+.boxplot-wrap .bx{position:absolute;height:44px;top:50%;transform:translateY(-50%);border:2px solid #000;background:rgba(0,0,0,.08);border-radius:4px}
+.boxplot-wrap .md{position:absolute;width:3px;background:var(--red);top:50%;transform:translateY(-50%);height:60px;z-index:2}
+.boxplot-wrap .wh{position:absolute;width:2px;background:#444;top:50%;transform:translateY(-50%);height:34px}
+.boxplot-wrap .lb{position:absolute;font-size:.6rem;color:#666;transform:translateX(-50%);text-align:center;white-space:nowrap;top:100%;padding-top:2px}
+.boxplot-wrap .lt{position:absolute;font-size:.6rem;color:#666;transform:translateX(-50%);text-align:center;white-space:nowrap;bottom:100%;padding-bottom:2px}
+.sg{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:.4rem}
+.sg .si{text-align:center;padding:3px 2px;border-radius:5px;background:var(--bg)}
+.sg .si .nv{font-weight:700;font-size:.85rem;color:#000}
+.sg .si .nl{font-size:.55rem;color:#888;text-transform:uppercase}
+.flt{background:#fff;border-radius:12px;padding:.8rem 1rem;box-shadow:var(--shadow);margin-bottom:1.2rem}
+.flt .fl{font-size:.65rem;text-transform:uppercase;color:#888;letter-spacing:.3px;margin-bottom:1px}
+.form-range::-webkit-slider-thumb{background:var(--lime);cursor:pointer}
+.form-range::-moz-range-thumb{background:var(--lime);cursor:pointer}
+.vb{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:20px;font-size:.68rem;font-weight:600}
+.vb.ok{background:#d4edda;color:#155724}
+.vb.er{background:#f8d7da;color:#721c24}
+.tw{max-height:380px;overflow-y:auto;border-radius:8px;border:1px solid #e9ecef}
+.tw thead{position:sticky;top:0;z-index:2}
+.tw th{background:#1a1a1a;color:#fff;font-size:.7rem;padding:.35rem .4rem;cursor:pointer;white-space:nowrap;user-select:none;border:none}
+.tw th i{margin-left:3px;font-size:.55rem}
+.tw td{font-size:.7rem;padding:.3rem .4rem;vertical-align:middle}
+.tw tr:hover{background:rgba(0,0,0,.04)}
+.tw .si2{opacity:.4;margin-left:2px}
+.tw .si2.act{opacity:1;color:var(--accent)}
+.rn{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:50%;font-size:.6rem;font-weight:700;color:#fff}
+.r1{background:linear-gradient(135deg,#ffd700,#ffaa00)}
+.r2{background:linear-gradient(135deg,#c0c0c0,#a0a0a0)}
+.r3{background:linear-gradient(135deg,#cd7f32,#b8860b)}
+.rb{display:inline-block;padding:1px 7px;border-radius:9px;font-size:.6rem;font-weight:600}
+.rb.dg{background:#fce4e4;color:var(--red)}
+.rb.ok{background:#d4edda;color:#1a7a1a}
+.uz{border:2px dashed #ccc;border-radius:12px;padding:1rem 1.5rem;text-align:center;cursor:pointer;transition:all .2s;background:#fafafa}
+.uz:hover{border-color:var(--lime);background:rgba(6,214,160,.04)}
+.uz i{font-size:1.6rem;color:#aaa;display:block;margin-bottom:.3rem}
+.uz p{font-size:.75rem;color:#888;margin:0}
+.ldr{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(255,255,255,.8);z-index:9999;justify-content:center;align-items:center}
+.ldr.act{display:flex}
+.sp{border:4px solid #e9ecef;border-top:4px solid var(--lime);border-radius:50%;width:36px;height:36px;animation:sp .7s linear infinite}
+@keyframes sp{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+.ts .nv-tb .nv-lk{font-size:.75rem;padding:.25rem .7rem;color:#888;cursor:pointer}
+.ts .nv-tb .nv-lk.act{color:#000;font-weight:600;border-bottom:2px solid var(--lime)}
+.uber-logo{font-weight:900;letter-spacing:-.5px;margin-right:10px;display:inline-flex;align-items:center;gap:6px}
+.uber-logo i{font-size:1.2rem;color:var(--lime)}
+.interp{font-size:.7rem;color:#444;margin-bottom:.6rem;padding:.35rem .6rem;background:#f8f9fa;border-radius:6px;border-left:3px solid var(--lime);line-height:1.35}
+@media(max-width:768px){.topbar{padding:1.5rem 0}.topbar h1{font-size:1.4rem}.kpi-card .v{font-size:1rem}.kpi-card{padding:.7rem}.chart-card{padding:.7rem}}
+</style>
+</head>
+<body>
+
+<div class="ldr" id="ldr"><div class="sp"></div></div>
+
+<header class="topbar">
+<div class="container">
+  <h1><span class="uber-logo"><i class="fas fa-car-side"></i> UBER</span> Rentabilidad de Conductores | Dashboard</h1>
+</div>
+</header>
+
+<div class="container-fluid px-3 py-3">
+
+<!-- UPLOAD ZONE -->
+<div class="uz mb-3" onclick="document.getElementById('fi').click()" id="uz">
+  <i class="fas fa-file-excel"></i>
+  <p><strong>Haz clic o arrastra</strong> un archivo Excel de Uber Drivers para actualizar el dashboard</p>
+  <input type="file" id="fi" accept=".xlsx,.xls" style="display:none" onchange="loadExcel(event)">
+</div>
+
+<!-- KPI ROW -->
+<div class="row g-2 mb-3" id="kpiRow">
+  <div class="col-6 col-md-3 col-lg">
+    <div class="kpi-card"><div class="l">Net Profit Promedio</div><div class="v" id="kp-avg">$768.45</div><div class="s" id="kp-avg-s">Mediana: $652.11</div></div>
+  </div>
+  <div class="col-6 col-md-3 col-lg">
+    <div class="kpi-card accent"><div class="l">Máxima Ganancia</div><div class="v" id="kp-max">$2,096.29</div><div class="s" id="kp-max-s">Conductor #72</div></div>
+  </div>
+  <div class="col-6 col-md-3 col-lg">
+    <div class="kpi-card danger"><div class="l">Mínima Ganancia</div><div class="v" id="kp-min">$16.05</div><div class="s" id="kp-min-s">Conductor #108</div></div>
+  </div>
+  <div class="col-6 col-md-3 col-lg">
+    <div class="kpi-card warn"><div class="l">En Riesgo (&lt;$100)</div><div class="v" id="kp-risk">5</div><div class="s" id="kp-risk-s">4.2% de conductores</div></div>
+  </div>
+  <div class="col-6 col-md-3 col-lg">
+    <div class="kpi-card info"><div class="l">Tarifa Promedio</div><div class="v" id="kp-fare">$9.19</div><div class="s">Correlación r=0.692</div></div>
+  </div>
+  <div class="col-6 col-md-3 col-lg">
+    <div class="kpi-card"><div class="l">Horas / Semana</div><div class="v" id="kp-hrs">46.95</div><div class="s">Correlación r=-0.007</div></div>
+  </div>
+  <div class="col-6 col-md-3 col-lg">
+    <div class="kpi-card"><div class="l">R² del Modelo</div><div class="v">93.02%</div><div class="s">Precisión predictiva</div></div>
+  </div>
+</div>
+
+<!-- FILTERS -->
+<div class="flt">
+<div class="row g-2 align-items-end">
+  <div class="col-6 col-md-3 col-lg">
+    <div class="fl">Edad máx</div>
+    <div class="d-flex gap-2 align-items-center">
+      <input type="range" class="form-range" id="fAge" min="21" max="59" value="59" oninput="applyFilters()">
+      <small id="fAgeL" style="min-width:32px;text-align:right">59</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 col-lg">
+    <div class="fl">Horas máx</div>
+    <div class="d-flex gap-2 align-items-center">
+      <input type="range" class="form-range" id="fHrs" min="20" max="69" value="69" oninput="applyFilters()">
+      <small id="fHrsL" style="min-width:32px;text-align:right">69</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 col-lg">
+    <div class="fl">Exp. máx (años)</div>
+    <div class="d-flex gap-2 align-items-center">
+      <input type="range" class="form-range" id="fExp" min="0.5" max="10" value="10" step="0.5" oninput="applyFilters()">
+      <small id="fExpL" style="min-width:32px;text-align:right">10</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 col-lg">
+    <div class="fl">Tarifa mínima</div>
+    <div class="d-flex gap-2 align-items-center">
+      <input type="range" class="form-range" id="fFare" min="3.39" max="14.95" value="3.39" step="0.1" oninput="applyFilters()">
+      <small id="fFareL" style="min-width:44px;text-align:right">$3.39</small>
+    </div>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-outline-secondary btn-sm" onclick="resetFilters()"><i class="fas fa-undo me-1"></i>Reset</button>
+    <span class="badge bg-dark ms-1" id="fCnt">120 conductores</span>
+  </div>
+</div>
+</div>
+
+<!-- ROW 1: HISTOGRAM + BOXPLOT -->
+<div class="row g-3 mb-3">
+  <div class="col-md-7">
+    <div class="chart-card">
+      <div class="ct"><i class="fas fa-chart-bar"></i>Distribución de Net_Profit Semanal</div>
+      <div class="interp">La mayoría de conductores (47%) gana entre $367 y $733/sem. Solo 3 superan $1,833.</div>
+      <canvas id="chHisto"></canvas>
+    </div>
+  </div>
+  <div class="col-md-5">
+    <div class="chart-card">
+      <div class="ct"><i class="fas fa-box"></i>Boxplot &amp; Estadísticos Clave</div>
+      <div class="interp">El 50% de los conductores tiene ganancias entre $436 y $1,056. La mediana es $652.</div>
+      <div id="bpWrap"></div>
+      <div class="sg">
+        <div class="si"><div class="nl">Mín</div><div class="nv" id="bpN-min">$16</div></div>
+        <div class="si"><div class="nl">Q1</div><div class="nv" id="bpN-q1">$436</div></div>
+        <div class="si"><div class="nl">Mediana</div><div class="nv" id="bpN-md">$652</div></div>
+        <div class="si"><div class="nl">Q3</div><div class="nv" id="bpN-q3">$1,056</div></div>
+        <div class="si"><div class="nl">Máx</div><div class="nv" id="bpN-mx">$2,096</div></div>
+      </div>
+      <div class="mt-2 small text-muted"><i class="fas fa-info-circle me-1"></i>5 conductores atípicos con ganancia &lt; $100/sem (riesgo de deserción)</div>
+    </div>
+  </div>
+</div>
+
+<!-- ROW 2: SCATTERS -->
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="chart-card">
+      <div class="ct"><i class="fas fa-dot-circle"></i>Tarifa Promedio vs Rentabilidad Neta (r=0.692)</div>
+      <div class="interp">A mayor tarifa por viaje, mayor ganancia neta (r=0.692). Es el factor más influyente.</div>
+      <canvas id="chFare"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="chart-card">
+      <div class="ct"><i class="fas fa-dot-circle"></i>Horas Trabajadas vs Rentabilidad Neta (r=-0.007)</div>
+      <div class="interp">No hay relación entre horas trabajadas y ganancia (r=-0.007). Más horas no = más rentabilidad.</div>
+      <canvas id="chHrs"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ROW 3: COST PIE + EFFICIENCY -->
+<div class="row g-3 mb-3">
+  <div class="col-md-5">
+    <div class="chart-card">
+      <div class="ct"><i class="fas fa-chart-pie"></i>Composición de Costos Semanales</div>
+      <div class="interp">La comisión de Uber representa el 67.2% de los costos totales del conductor.</div>
+      <canvas id="chCost"></canvas>
+    </div>
+  </div>
+  <div class="col-md-7">
+    <div class="chart-card">
+      <div class="ct"><i class="fas fa-coins"></i>Ganancia por Hora según Carga Laboral</div>
+      <div class="interp">Quienes trabajan ≤38h/sem ganan $28.11/h vs $12.24/h los de 49-59h. Rendimientos decrecientes.</div>
+      <canvas id="chEff"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ROW 5: TABLE -->
+<div class="chart-card mb-3 ts">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+  <div class="ct mb-0"><i class="fas fa-table"></i>Ranking de Conductores</div>
+  <div class="nv-tb d-flex gap-1">
+    <span class="nv-lk act" data-sort="profit-desc">+ Rentables</span>
+    <span class="nv-lk" data-sort="profit-asc">- Rentables</span>
+    <span class="nv-lk" data-sort="hours-desc">+ Horas</span>
+    <span class="nv-lk" data-sort="fare-desc">+ Tarifa</span>
+  </div>
+</div>
+<div class="tw">
+<table class="table table-sm table-hover mb-0" id="dt">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th onclick="st('id')">ID <i class="fas fa-sort si2"></i></th>
+      <th onclick="st('age')">Edad <i class="fas fa-sort si2"></i></th>
+      <th onclick="st('exp')">Exp <i class="fas fa-sort si2"></i></th>
+      <th onclick="st('hours')">Horas <i class="fas fa-sort si2"></i></th>
+      <th onclick="st('trips')">Viajes <i class="fas fa-sort si2"></i></th>
+      <th onclick="st('fare')">Tarifa <i class="fas fa-sort si2"></i></th>
+      <th onclick="st('profit')">Net Profit <i class="fas fa-sort si2"></i></th>
+      <th onclick="st('costs')">Costos <i class="fas fa-sort si2"></i></th>
+      <th onclick="st('comm')">Com% <i class="fas fa-sort si2"></i></th>
+      <th onclick="st('rating')">Rating <i class="fas fa-sort si2"></i></th>
+      <th>Riesgo</th>
+    </tr>
+  </thead>
+  <tbody id="tb"></tbody>
+</table>
+</div>
+</div>
+
+</div><!-- container -->
+
+<script>
+// EMBEDDED DATA
+const RAW_DATA = [[1, 59, 2.4, 22, 165, 6.57, 37.62, 21.66, 18.1, 4.35, 1.26], [2, 49, 9, 36, 143, 4.2, 34.42, 27.15, 25.7, 4.83, 1.22], [3, 35, 5, 52, 96, 3.64, 46.06, 33.7, 22.4, 4.34, 1.14], [4, 28, 5.9, 67, 148, 14.5, 31.64, 27.76, 26.3, 4.58, 1.48], [5, 41, 7.1, 31, 104, 13.17, 39.04, 42.44, 16.5, 4.71, 1.4], [6, 59, 1.8, 41, 101, 7.26, 113.01, 33.98, 23, 4.98, 1.15], [7, 39, 6.2, 41, 193, 14.48, 94.12, 39.21, 20.7, 4.4, 1.19], [8, 43, 5.6, 65, 62, 11.12, 119.99, 46.84, 21.9, 4.71, 0.55], [9, 31, 2.4, 49, 163, 8.79, 139.58, 37.89, 24.1, 4.94, 1.17], [10, 31, 9.5, 57, 173, 8.92, 100.22, 39.33, 22.5, 4.92, 0.54], [11, 44, 6.2, 57, 155, 4, 117.13, 38.22, 23.1, 3.71, 1.09], [12, 56, 7.1, 64, 196, 4.1, 120.85, 28.94, 22.3, 4.11, 1.5], [13, 44, 8.9, 27, 194, 10.23, 75.34, 26.87, 21.1, 3.99, 1.06], [14, 23, 6.4, 46, 169, 9.64, 58.93, 54.98, 26.6, 3.63, 0.97], [15, 42, 3.3, 46, 112, 5.55, 54.61, 40.38, 15.2, 4.45, 0.81], [16, 22, 1.5, 53, 68, 14.35, 60.17, 22.22, 24, 4.6, 0.62], [17, 44, 4.8, 40, 141, 12.38, 62.97, 34.91, 23.5, 4.77, 1.23], [18, 50, 2.6, 49, 107, 4.36, 54.87, 26.52, 25.7, 3.68, 0.69], [19, 58, 4.5, 52, 139, 14.17, 135.39, 56.68, 24, 4.81, 0.62], [20, 22, 8.9, 47, 166, 14.69, 120.84, 10.38, 27.4, 4.46, 0.92], [21, 41, 3.6, 66, 111, 14.95, 35.63, 21.27, 29.4, 4.56, 1.3], [22, 53, 1.7, 52, 72, 3.67, 62.24, 28.27, 20.1, 4.87, 1.25], [23, 32, 3.9, 24, 176, 11.84, 32.66, 34.39, 18.4, 4.44, 0.55], [24, 42, 9.1, 67, 186, 9.55, 89.78, 52.54, 21.4, 4, 0.96], [25, 45, 3.1, 38, 189, 11.47, 87.15, 14.39, 19.3, 4.74, 1.02], [26, 47, 6.7, 23, 178, 14.62, 129.76, 50.29, 24.2, 4.04, 1.14], [27, 48, 0.5, 54, 107, 11.26, 66.93, 12.78, 28.7, 3.55, 1.15], [28, 36, 3.8, 68, 171, 13.04, 127.97, 52.12, 17.1, 4.75, 0.86], [29, 35, 3.4, 36, 50, 13.4, 146.16, 12.58, 16.5, 4.02, 1.06], [30, 23, 2.1, 63, 83, 13.06, 40.61, 10.91, 18.8, 4.66, 0.98], [31, 57, 5.6, 47, 145, 8.11, 125.02, 44.85, 25.9, 4.04, 1.38], [32, 27, 5.1, 49, 175, 5.67, 100.79, 59.86, 23.9, 4.79, 1.03], [33, 41, 7.1, 48, 167, 7.76, 87.61, 54.83, 16.5, 3.83, 0.94], [34, 29, 3.1, 65, 97, 13.7, 80.46, 38.8, 28.8, 4.96, 0.9], [35, 59, 2.8, 25, 138, 4.76, 124.16, 55.87, 26.9, 4.67, 1.07], [36, 38, 2.1, 54, 166, 9.16, 106.72, 10.27, 15.3, 3.67, 1.3], [37, 24, 2.6, 60, 178, 5.8, 126.61, 58.75, 24.8, 4.35, 1.04], [38, 45, 5.8, 56, 65, 9.98, 138.38, 34.54, 26.6, 4.98, 1.16], [39, 34, 4.3, 43, 118, 13.36, 104.07, 46.14, 20.6, 4.21, 1.24], [40, 29, 1.1, 48, 71, 13.56, 147.66, 51.04, 16, 3.77, 1.02], [41, 46, 2.9, 68, 142, 5.84, 102.97, 45.92, 16.2, 4.23, 0.93], [42, 22, 2.8, 65, 125, 13.89, 106.4, 36.75, 16.6, 4.27, 1.38], [43, 40, 7.1, 50, 193, 10.1, 96.58, 33.83, 27.6, 4.61, 0.92], [44, 48, 7.3, 54, 135, 7.2, 40.92, 51.93, 28.7, 4.55, 0.96], [45, 27, 1.9, 52, 78, 11.5, 117.17, 20.25, 16.8, 4.1, 1.49], [46, 28, 10, 40, 118, 8.78, 95.69, 58.4, 18.5, 3.83, 0.5], [47, 55, 3, 51, 96, 7.54, 84.11, 45.55, 17.5, 4.47, 0.69], [48, 34, 9.8, 42, 143, 11.46, 139.26, 19.98, 17.8, 4.13, 0.88], [49, 37, 4.4, 52, 193, 5.98, 65.76, 46.81, 27.6, 3.7, 1.43], [50, 56, 0.8, 22, 134, 6.96, 92.83, 36.49, 20, 4.85, 0.57], [51, 24, 3.8, 37, 88, 8.21, 113.72, 45.36, 19.7, 4.54, 0.51], [52, 22, 6.5, 44, 149, 6.04, 125.58, 48.39, 18.4, 4.52, 0.55], [53, 26, 7, 61, 82, 7.86, 85.12, 14.36, 24.1, 4.73, 0.59], [54, 24, 5.5, 50, 150, 9.86, 131.05, 35.31, 20.7, 4.29, 0.54], [55, 49, 4.8, 22, 72, 11.89, 122.27, 56.6, 26.2, 4.72, 0.98], [56, 38, 5.8, 59, 59, 12.21, 37.95, 26.03, 18.1, 4.25, 1.08], [57, 46, 6.1, 65, 118, 12.87, 35.5, 39.69, 26.8, 3.6, 0.77], [58, 54, 1.3, 43, 149, 11.93, 104.5, 28.46, 24.1, 4.11, 0.9], [59, 30, 4, 69, 83, 11.17, 71.69, 32.71, 16.7, 4.25, 0.59], [60, 56, 2.8, 51, 187, 5.85, 55.1, 37.43, 21.2, 4.58, 0.84], [61, 34, 8.1, 66, 196, 7.8, 99.56, 37.45, 28, 3.66, 1.02], [62, 51, 5, 41, 145, 8.73, 70.99, 20.09, 28.8, 3.71, 1.23], [63, 35, 9.8, 42, 50, 3.99, 94.47, 44.23, 22, 3.9, 0.5], [64, 28, 4.3, 21, 118, 9.34, 85.21, 14.39, 22.2, 3.9, 0.97], [65, 34, 8.3, 46, 53, 8.24, 100.17, 16.94, 28.8, 4.6, 0.8], [66, 43, 8.1, 61, 65, 12.63, 78.04, 10.14, 23.8, 3.88, 1.35], [67, 41, 1.9, 21, 73, 14.73, 113.72, 15.83, 15.5, 4.45, 1.22], [68, 36, 5.3, 45, 129, 9.67, 51.61, 33.66, 28.7, 4.24, 1.09], [69, 38, 7.1, 36, 51, 6.87, 113.58, 40.31, 18.7, 4.36, 0.78], [70, 44, 8.7, 59, 177, 3.52, 79.4, 49.71, 23.7, 4.76, 1.41], [71, 46, 3.6, 52, 133, 14.1, 134.92, 15.33, 17.5, 4.11, 0.55], [72, 45, 2.6, 28, 189, 14.03, 91.83, 52.54, 15.5, 4.66, 0.61], [73, 49, 7.3, 62, 173, 6.04, 146.77, 47.3, 19.7, 4.13, 0.89], [74, 35, 8.2, 67, 82, 11.34, 102.23, 30.43, 26.7, 4.03, 0.62], [75, 21, 3.8, 58, 150, 3.91, 56.86, 56.65, 19.2, 4.94, 1.46], [76, 45, 1.4, 48, 61, 4.99, 128.61, 59.55, 18.3, 3.78, 1.3], [77, 27, 9.4, 61, 116, 5.6, 71.41, 20.25, 18.2, 3.64, 0.76], [78, 29, 4.3, 45, 114, 6.53, 71.71, 28.96, 22.7, 4.66, 1.09], [79, 44, 5.4, 54, 123, 14.95, 33.82, 56.32, 29.6, 3.6, 1.48], [80, 21, 8.5, 69, 92, 11.36, 95.85, 46.08, 21.9, 4.76, 1.38], [81, 28, 6.9, 44, 93, 7.61, 94.13, 12.4, 23.4, 4.16, 1.1], [82, 44, 7.5, 43, 78, 11.85, 72.72, 49.08, 27.9, 4.87, 1.4], [83, 31, 2.5, 32, 190, 13.98, 137.31, 51.4, 23, 4.58, 1.49], [84, 37, 5.6, 26, 61, 14.5, 45.45, 47.53, 17.8, 4.42, 1.24], [85, 28, 7.1, 55, 144, 3.69, 69.61, 49.98, 19.5, 4.92, 0.56], [86, 55, 2.7, 64, 95, 7.73, 68.59, 51.26, 19.6, 4.09, 0.9], [87, 55, 2.2, 39, 179, 4.28, 41.07, 19.32, 21, 4.93, 1.34], [88, 53, 9.8, 20, 84, 7.03, 87.74, 21.78, 21.4, 3.7, 0.73], [89, 25, 5.4, 27, 130, 5.04, 112.53, 41.69, 27, 4.23, 1.33], [90, 59, 3, 65, 139, 10.76, 91.4, 55.39, 20.2, 3.9, 0.62], [91, 48, 10, 35, 57, 7.66, 48.84, 25.81, 22, 4.31, 0.55], [92, 27, 9.7, 33, 142, 5.75, 75.27, 39.42, 24.4, 3.74, 0.88], [93, 29, 5.8, 31, 139, 6.19, 30.31, 44.15, 20.7, 4.76, 0.54], [94, 28, 8.9, 42, 164, 7.32, 134.2, 32.6, 27.5, 4.77, 1.46], [95, 32, 2.3, 34, 154, 6.12, 40.14, 45.69, 23.8, 4.93, 1.33], [96, 54, 3.1, 47, 184, 8.44, 101.67, 54.98, 19.4, 3.73, 1.3], [97, 53, 7.2, 53, 107, 3.39, 148.35, 41.21, 25.7, 4.43, 1.13], [98, 43, 8.5, 21, 163, 6.36, 94.39, 36.99, 22.9, 4.21, 0.72], [99, 44, 8.6, 51, 124, 7.93, 140.89, 31.94, 23, 4.02, 1.02], [100, 57, 4.3, 42, 169, 10.23, 58.33, 38.87, 22.2, 4.03, 1.1], [101, 55, 8.9, 41, 70, 6.25, 121.19, 27.77, 22.5, 4.12, 1.03], [102, 42, 8.6, 44, 187, 4.6, 93.75, 29.57, 26.5, 4.56, 0.76], [103, 47, 9.4, 41, 150, 3.91, 116.46, 36.59, 16.5, 4.4, 1.02], [104, 55, 8, 41, 148, 14.29, 37.48, 13.33, 20, 4.19, 0.99], [105, 21, 6.9, 68, 85, 8, 47.73, 21.45, 16.1, 3.61, 1.5], [106, 55, 6, 61, 145, 9.97, 45.97, 37.14, 26.3, 3.62, 1.4], [107, 57, 4, 25, 86, 14.03, 112.46, 31.58, 19.1, 3.5, 0.96], [108, 34, 9.4, 34, 61, 3.99, 131.33, 26.64, 28.5, 4.95, 1.12], [109, 23, 9.7, 62, 162, 13.52, 119.95, 46.53, 22.9, 3.51, 1.25], [110, 21, 3.2, 56, 62, 9.62, 33.66, 44.69, 27, 3.65, 0.53], [111, 25, 3.4, 52, 72, 4.98, 134.07, 18.34, 29.7, 3.97, 1.39], [112, 46, 5.1, 27, 148, 7.94, 72.5, 53.93, 27.6, 4.71, 1.36], [113, 34, 4.8, 63, 154, 12.33, 77.66, 34.77, 28, 4.94, 0.96], [114, 59, 9.9, 63, 79, 8.76, 42.58, 47.07, 21.1, 4.69, 0.89], [115, 47, 2.2, 24, 66, 14.82, 118.49, 38.66, 23.3, 4.54, 0.77], [116, 29, 0.7, 58, 162, 7.52, 51.87, 59.88, 18.8, 4.28, 0.98], [117, 35, 5.2, 23, 111, 11.99, 97.68, 47.62, 17.9, 3.63, 0.54], [118, 35, 2.2, 25, 133, 7.72, 130.89, 45.35, 22.6, 4.94, 1.35], [119, 46, 4, 64, 161, 12.95, 40.7, 48.93, 23.9, 4.64, 0.54], [120, 33, 7.6, 51, 135, 9.83, 94.24, 17.16, 20.1, 4.46, 0.83]]; 
+const ALL_DATA = [[1, 59, 2.4, 22, 165, 6.57, 37.62, 21.66, 18.1, 4.35, 1.26, 1084.05, 196.21305, 255.49305, 828.55695], [2, 49, 9, 36, 143, 4.2, 34.42, 27.15, 25.7, 4.83, 1.22, 600.6, 154.3542, 215.9242, 384.6758], [3, 35, 5, 52, 96, 3.64, 46.06, 33.7, 22.4, 4.34, 1.14, 349.44, 78.27456, 158.03456, 191.40544], [4, 28, 5.9, 67, 148, 14.5, 31.64, 27.76, 26.3, 4.58, 1.48, 2146, 564.398, 623.798, 1522.202], [5, 41, 7.1, 31, 104, 13.17, 39.04, 42.44, 16.5, 4.71, 1.4, 1369.68, 225.9972, 307.4772, 1062.2028], [6, 59, 1.8, 41, 101, 7.26, 113.01, 33.98, 23, 4.98, 1.15, 733.26, 168.6498, 315.6398, 417.6202], [7, 39, 6.2, 41, 193, 14.48, 94.12, 39.21, 20.7, 4.4, 1.19, 2794.64, 578.49048, 711.82048, 2082.81952], [8, 43, 5.6, 65, 62, 11.12, 119.99, 46.84, 21.9, 4.71, 0.55, 689.44, 150.98736, 317.81736, 371.62264], [9, 31, 2.4, 49, 163, 8.79, 139.58, 37.89, 24.1, 4.94, 1.17, 1432.77, 345.29757, 522.76757, 910.00243], [10, 31, 9.5, 57, 173, 8.92, 100.22, 39.33, 22.5, 4.92, 0.54, 1543.16, 347.211, 486.761, 1056.399], [11, 44, 6.2, 57, 155, 4, 117.13, 38.22, 23.1, 3.71, 1.09, 620, 143.22, 298.57, 321.43], [12, 56, 7.1, 64, 196, 4.1, 120.85, 28.94, 22.3, 4.11, 1.5, 803.6, 179.2028, 328.9928, 474.6072], [13, 44, 8.9, 27, 194, 10.23, 75.34, 26.87, 21.1, 3.99, 1.06, 1984.62, 418.75482, 520.96482, 1463.65518], [14, 23, 6.4, 46, 169, 9.64, 58.93, 54.98, 26.6, 3.63, 0.97, 1629.16, 433.35656, 547.26656, 1081.89344], [15, 42, 3.3, 46, 112, 5.55, 54.61, 40.38, 15.2, 4.45, 0.81, 621.6, 94.4832, 189.4732, 432.1268], [16, 22, 1.5, 53, 68, 14.35, 60.17, 22.22, 24, 4.6, 0.62, 975.8, 234.192, 316.582, 659.218], [17, 44, 4.8, 40, 141, 12.38, 62.97, 34.91, 23.5, 4.77, 1.23, 1745.58, 410.2113, 508.0913, 1237.4887], [18, 50, 2.6, 49, 107, 4.36, 54.87, 26.52, 25.7, 3.68, 0.69, 466.52, 119.89564, 201.28564, 265.23436], [19, 58, 4.5, 52, 139, 14.17, 135.39, 56.68, 24, 4.81, 0.62, 1969.63, 472.7112, 664.7812, 1304.8488], [20, 22, 8.9, 47, 166, 14.69, 120.84, 10.38, 27.4, 4.46, 0.92, 2438.54, 668.15996, 799.37996, 1639.16004], [21, 41, 3.6, 66, 111, 14.95, 35.63, 21.27, 29.4, 4.56, 1.3, 1659.45, 487.8783, 544.7783, 1114.6717], [22, 53, 1.7, 52, 72, 3.67, 62.24, 28.27, 20.1, 4.87, 1.25, 264.24, 53.11224, 143.62224, 120.61776], [23, 32, 3.9, 24, 176, 11.84, 32.66, 34.39, 18.4, 4.44, 0.55, 2083.84, 383.42656, 450.47656, 1633.36344], [24, 42, 9.1, 67, 186, 9.55, 89.78, 52.54, 21.4, 4, 0.96, 1776.3, 380.1282, 522.4482, 1253.8518], [25, 45, 3.1, 38, 189, 11.47, 87.15, 14.39, 19.3, 4.74, 1.02, 2167.83, 418.39119, 519.93119, 1647.89881], [26, 47, 6.7, 23, 178, 14.62, 129.76, 50.29, 24.2, 4.04, 1.14, 2602.36, 629.77112, 809.82112, 1792.53888], [27, 48, 0.5, 54, 107, 11.26, 66.93, 12.78, 28.7, 3.55, 1.15, 1204.82, 345.78334, 425.49334, 779.32666], [28, 36, 3.8, 68, 171, 13.04, 127.97, 52.12, 17.1, 4.75, 0.86, 2229.84, 381.30264, 561.39264, 1668.44736], [29, 35, 3.4, 36, 50, 13.4, 146.16, 12.58, 16.5, 4.02, 1.06, 670, 110.55, 269.29, 400.71], [30, 23, 2.1, 63, 83, 13.06, 40.61, 10.91, 18.8, 4.66, 0.98, 1083.98, 203.78824, 255.30824, 828.67176], [31, 57, 5.6, 47, 145, 8.11, 125.02, 44.85, 25.9, 4.04, 1.38, 1175.95, 304.57105, 474.44105, 701.50895], [32, 27, 5.1, 49, 175, 5.67, 100.79, 59.86, 23.9, 4.79, 1.03, 992.25, 237.14775, 397.79775, 594.45225], [33, 41, 7.1, 48, 167, 7.76, 87.61, 54.83, 16.5, 3.83, 0.94, 1295.92, 213.8268, 356.2668, 939.6532], [34, 29, 3.1, 65, 97, 13.7, 80.46, 38.8, 28.8, 4.96, 0.9, 1328.9, 382.7232, 501.9832, 826.9168], [35, 59, 2.8, 25, 138, 4.76, 124.16, 55.87, 26.9, 4.67, 1.07, 656.88, 176.70072, 356.73072, 300.14928], [36, 38, 2.1, 54, 166, 9.16, 106.72, 10.27, 15.3, 3.67, 1.3, 1520.56, 232.64568, 349.63568, 1170.92432], [37, 24, 2.6, 60, 178, 5.8, 126.61, 58.75, 24.8, 4.35, 1.04, 1032.4, 256.0352, 441.3952, 591.0048], [38, 45, 5.8, 56, 65, 9.98, 138.38, 34.54, 26.6, 4.98, 1.16, 648.7, 172.5542, 345.4742, 303.2258], [39, 34, 4.3, 43, 118, 13.36, 104.07, 46.14, 20.6, 4.21, 1.24, 1576.48, 324.75488, 474.96488, 1101.51512], [40, 29, 1.1, 48, 71, 13.56, 147.66, 51.04, 16, 3.77, 1.02, 962.76, 154.0416, 352.7416, 610.0184], [41, 46, 2.9, 68, 142, 5.84, 102.97, 45.92, 16.2, 4.23, 0.93, 829.28, 134.34336, 283.23336, 546.04664], [42, 22, 2.8, 65, 125, 13.89, 106.4, 36.75, 16.6, 4.27, 1.38, 1736.25, 288.2175, 431.3675, 1304.8825], [43, 40, 7.1, 50, 193, 10.1, 96.58, 33.83, 27.6, 4.61, 0.92, 1949.3, 538.0068, 668.4168, 1280.8832], [44, 48, 7.3, 54, 135, 7.2, 40.92, 51.93, 28.7, 4.55, 0.96, 972, 278.964, 371.814, 600.186], [45, 27, 1.9, 52, 78, 11.5, 117.17, 20.25, 16.8, 4.1, 1.49, 897, 150.696, 288.116, 608.884], [46, 28, 10, 40, 118, 8.78, 95.69, 58.4, 18.5, 3.83, 0.5, 1036.04, 191.6674, 345.7574, 690.2826], [47, 55, 3, 51, 96, 7.54, 84.11, 45.55, 17.5, 4.47, 0.69, 723.84, 126.672, 256.332, 467.508], [48, 34, 9.8, 42, 143, 11.46, 139.26, 19.98, 17.8, 4.13, 0.88, 1638.78, 291.70284, 450.94284, 1187.83716], [49, 37, 4.4, 52, 193, 5.98, 65.76, 46.81, 27.6, 3.7, 1.43, 1154.14, 318.54264, 431.11264, 723.02736], [50, 56, 0.8, 22, 134, 6.96, 92.83, 36.49, 20, 4.85, 0.57, 932.64, 186.528, 315.848, 616.792], [51, 24, 3.8, 37, 88, 8.21, 113.72, 45.36, 19.7, 4.54, 0.51, 722.48, 142.32856, 301.40856, 421.07144], [52, 22, 6.5, 44, 149, 6.04, 125.58, 48.39, 18.4, 4.52, 0.55, 899.96, 165.59264, 339.56264, 560.39736], [53, 26, 7, 61, 82, 7.86, 85.12, 14.36, 24.1, 4.73, 0.59, 644.52, 155.32932, 254.80932, 389.71068], [54, 24, 5.5, 50, 150, 9.86, 131.05, 35.31, 20.7, 4.29, 0.54, 1479, 306.153, 472.513, 1006.487], [55, 49, 4.8, 22, 72, 11.89, 122.27, 56.6, 26.2, 4.72, 0.98, 856.08, 224.29296, 403.16296, 452.91704], [56, 38, 5.8, 59, 59, 12.21, 37.95, 26.03, 18.1, 4.25, 1.08, 720.39, 130.39059, 194.37059, 526.01941], [57, 46, 6.1, 65, 118, 12.87, 35.5, 39.69, 26.8, 3.6, 0.77, 1518.66, 407.00088, 482.19088, 1036.46912], [58, 54, 1.3, 43, 149, 11.93, 104.5, 28.46, 24.1, 4.11, 0.9, 1777.57, 428.39437, 561.35437, 1216.21563], [59, 30, 4, 69, 83, 11.17, 71.69, 32.71, 16.7, 4.25, 0.59, 927.11, 154.82737, 259.22737, 667.88263], [60, 56, 2.8, 51, 187, 5.85, 55.1, 37.43, 21.2, 4.58, 0.84, 1093.95, 231.9174, 324.4474, 769.5026], [61, 34, 8.1, 66, 196, 7.8, 99.56, 37.45, 28, 3.66, 1.02, 1528.8, 428.064, 565.074, 963.726], [62, 51, 5, 41, 145, 8.73, 70.99, 20.09, 28.8, 3.71, 1.23, 1265.85, 364.5648, 455.6448, 810.2052], [63, 35, 9.8, 42, 50, 3.99, 94.47, 44.23, 22, 3.9, 0.5, 199.5, 43.89, 182.59, 16.91], [64, 28, 4.3, 21, 118, 9.34, 85.21, 14.39, 22.2, 3.9, 0.97, 1102.12, 244.67064, 344.27064, 757.84936], [65, 34, 8.3, 46, 53, 8.24, 100.17, 16.94, 28.8, 4.6, 0.8, 436.72, 125.77536, 242.88536, 193.83464], [66, 43, 8.1, 61, 65, 12.63, 78.04, 10.14, 23.8, 3.88, 1.35, 820.95, 195.3861, 283.5661, 537.3839], [67, 41, 1.9, 21, 73, 14.73, 113.72, 15.83, 15.5, 4.45, 1.22, 1075.29, 166.66995, 296.21995, 779.07005], [68, 36, 5.3, 45, 129, 9.67, 51.61, 33.66, 28.7, 4.24, 1.09, 1247.43, 358.01241, 443.28241, 804.14759], [69, 38, 7.1, 36, 51, 6.87, 113.58, 40.31, 18.7, 4.36, 0.78, 350.37, 65.51919, 219.40919, 130.96081], [70, 44, 8.7, 59, 177, 3.52, 79.4, 49.71, 23.7, 4.76, 1.41, 623.04, 147.66048, 276.77048, 346.26952], [71, 46, 3.6, 52, 133, 14.1, 134.92, 15.33, 17.5, 4.11, 0.55, 1875.3, 328.1775, 478.4275, 1396.8725], [72, 45, 2.6, 28, 189, 14.03, 91.83, 52.54, 15.5, 4.66, 0.61, 2651.67, 411.00885, 555.37885, 2096.29115], [73, 49, 7.3, 62, 173, 6.04, 146.77, 47.3, 19.7, 4.13, 0.89, 1044.92, 205.84924, 399.91924, 645.00076], [74, 35, 8.2, 67, 82, 11.34, 102.23, 30.43, 26.7, 4.03, 0.62, 929.88, 248.27796, 380.93796, 548.94204], [75, 21, 3.8, 58, 150, 3.91, 56.86, 56.65, 19.2, 4.94, 1.46, 586.5, 112.608, 226.118, 360.382], [76, 45, 1.4, 48, 61, 4.99, 128.61, 59.55, 18.3, 3.78, 1.3, 304.39, 55.70337, 243.86337, 60.52663], [77, 27, 9.4, 61, 116, 5.6, 71.41, 20.25, 18.2, 3.64, 0.76, 649.6, 118.2272, 209.8872, 439.7128], [78, 29, 4.3, 45, 114, 6.53, 71.71, 28.96, 22.7, 4.66, 1.09, 744.42, 168.98334, 269.65334, 474.76666], [79, 44, 5.4, 54, 123, 14.95, 33.82, 56.32, 29.6, 3.6, 1.48, 1838.85, 544.2996, 634.4396, 1204.4104], [80, 21, 8.5, 69, 92, 11.36, 95.85, 46.08, 21.9, 4.76, 1.38, 1045.12, 228.88128, 370.81128, 674.30872], [81, 28, 6.9, 44, 93, 7.61, 94.13, 12.4, 23.4, 4.16, 1.1, 707.73, 165.60882, 272.13882, 435.59118], [82, 44, 7.5, 43, 78, 11.85, 72.72, 49.08, 27.9, 4.87, 1.4, 924.3, 257.8797, 379.6797, 544.6203], [83, 31, 2.5, 32, 190, 13.98, 137.31, 51.4, 23, 4.58, 1.49, 2656.2, 610.926, 799.636, 1856.564], [84, 37, 5.6, 26, 61, 14.5, 45.45, 47.53, 17.8, 4.42, 1.24, 884.5, 157.441, 250.421, 634.079], [85, 28, 7.1, 55, 144, 3.69, 69.61, 49.98, 19.5, 4.92, 0.56, 531.36, 103.6152, 223.2052, 308.1548], [86, 55, 2.7, 64, 95, 7.73, 68.59, 51.26, 19.6, 4.09, 0.9, 734.35, 143.9326, 263.7826, 470.5674], [87, 55, 2.2, 39, 179, 4.28, 41.07, 19.32, 21, 4.93, 1.34, 766.12, 160.8852, 221.2752, 544.8448], [88, 53, 9.8, 20, 84, 7.03, 87.74, 21.78, 21.4, 3.7, 0.73, 590.52, 126.37128, 235.89128, 354.62872], [89, 25, 5.4, 27, 130, 5.04, 112.53, 41.69, 27, 4.23, 1.33, 655.2, 176.904, 331.124, 324.076], [90, 59, 3, 65, 139, 10.76, 91.4, 55.39, 20.2, 3.9, 0.62, 1495.64, 302.11928, 448.90928, 1046.73072], [91, 48, 10, 35, 57, 7.66, 48.84, 25.81, 22, 4.31, 0.55, 436.62, 96.0564, 170.7064, 265.9136], [92, 27, 9.7, 33, 142, 5.75, 75.27, 39.42, 24.4, 3.74, 0.88, 816.5, 199.226, 313.916, 502.584], [93, 29, 5.8, 31, 139, 6.19, 30.31, 44.15, 20.7, 4.76, 0.54, 860.41, 178.10487, 252.56487, 607.84513], [94, 28, 8.9, 42, 164, 7.32, 134.2, 32.6, 27.5, 4.77, 1.46, 1200.48, 330.132, 496.932, 703.548], [95, 32, 2.3, 34, 154, 6.12, 40.14, 45.69, 23.8, 4.93, 1.33, 942.48, 224.31024, 310.14024, 632.33976], [96, 54, 3.1, 47, 184, 8.44, 101.67, 54.98, 19.4, 3.73, 1.3, 1552.96, 301.27424, 457.92424, 1095.03576], [97, 53, 7.2, 53, 107, 3.39, 148.35, 41.21, 25.7, 4.43, 1.13, 362.73, 93.22161, 282.78161, 79.94839], [98, 43, 8.5, 21, 163, 6.36, 94.39, 36.99, 22.9, 4.21, 0.72, 1036.68, 237.39972, 368.77972, 667.90028], [99, 44, 8.6, 51, 124, 7.93, 140.89, 31.94, 23, 4.02, 1.02, 983.32, 226.1636, 398.9936, 584.3264], [100, 57, 4.3, 42, 169, 10.23, 58.33, 38.87, 22.2, 4.03, 1.1, 1728.87, 383.80914, 481.00914, 1247.86086], [101, 55, 8.9, 41, 70, 6.25, 121.19, 27.77, 22.5, 4.12, 1.03, 437.5, 98.4375, 247.3975, 190.1025], [102, 42, 8.6, 44, 187, 4.6, 93.75, 29.57, 26.5, 4.56, 0.76, 860.2, 227.953, 351.273, 508.927], [103, 47, 9.4, 41, 150, 3.91, 116.46, 36.59, 16.5, 4.4, 1.02, 586.5, 96.7725, 249.8225, 336.6775], [104, 55, 8, 41, 148, 14.29, 37.48, 13.33, 20, 4.19, 0.99, 2114.92, 422.984, 473.794, 1641.126], [105, 21, 6.9, 68, 85, 8, 47.73, 21.45, 16.1, 3.61, 1.5, 680, 109.48, 178.66, 501.34], [106, 55, 6, 61, 145, 9.97, 45.97, 37.14, 26.3, 3.62, 1.4, 1445.65, 380.20595, 463.31595, 982.33405], [107, 57, 4, 25, 86, 14.03, 112.46, 31.58, 19.1, 3.5, 0.96, 1206.58, 230.45678, 374.49678, 832.08322], [108, 34, 9.4, 34, 61, 3.99, 131.33, 26.64, 28.5, 4.95, 1.12, 243.39, 69.36615, 227.33615, 16.05385], [109, 23, 9.7, 62, 162, 13.52, 119.95, 46.53, 22.9, 3.51, 1.25, 2190.24, 501.56496, 668.04496, 1522.19504], [110, 21, 3.2, 56, 62, 9.62, 33.66, 44.69, 27, 3.65, 0.53, 596.44, 161.0388, 239.3888, 357.0512], [111, 25, 3.4, 52, 72, 4.98, 134.07, 18.34, 29.7, 3.97, 1.39, 358.56, 106.49232, 258.90232, 99.65768], [112, 46, 5.1, 27, 148, 7.94, 72.5, 53.93, 27.6, 4.71, 1.36, 1175.12, 324.33312, 450.76312, 724.35688], [113, 34, 4.8, 63, 154, 12.33, 77.66, 34.77, 28, 4.94, 0.96, 1898.82, 531.6696, 644.0996, 1254.7204], [114, 59, 9.9, 63, 79, 8.76, 42.58, 47.07, 21.1, 4.69, 0.89, 692.04, 146.02044, 235.67044, 456.36956], [115, 47, 2.2, 24, 66, 14.82, 118.49, 38.66, 23.3, 4.54, 0.77, 978.12, 227.90196, 385.05196, 593.06804], [116, 29, 0.7, 58, 162, 7.52, 51.87, 59.88, 18.8, 4.28, 0.98, 1218.24, 229.02912, 340.77912, 877.46088], [117, 35, 5.2, 23, 111, 11.99, 97.68, 47.62, 17.9, 3.63, 0.54, 1330.89, 238.22931, 383.52931, 947.36069], [118, 35, 2.2, 25, 133, 7.72, 130.89, 45.35, 22.6, 4.94, 1.35, 1026.76, 232.04776, 408.28776, 618.47224], [119, 46, 4, 64, 161, 12.95, 40.7, 48.93, 23.9, 4.64, 0.54, 2084.95, 498.30305, 587.93305, 1497.01695], [120, 33, 7.6, 51, 135, 9.83, 94.24, 17.16, 20.1, 4.46, 0.83, 1327.05, 266.73705, 378.13705, 948.91295]];
+
+function computeDerived(r) {
+  const trips = r[4], fare = r[5], fuel = r[6], maint = r[7], commPct = r[8];
+  const gross = Math.round(trips * fare * 100) / 100;
+  const comm = Math.round(gross * (commPct / 100) * 100) / 100;
+  const total = Math.round((fuel + maint + comm) * 100) / 100;
+  const profit = Math.round((gross - total) * 100) / 100;
+  return [gross, comm, total, profit];
+}
+
+function getFiltered() {
+  const ma = +document.getElementById('fAge').value;
+  const mh = +document.getElementById('fHrs').value;
+  const me = +document.getElementById('fExp').value;
+  const mf = +document.getElementById('fFare').value;
+  return ALL_DATA.filter(r => r[1] <= ma && r[3] <= mh && r[2] <= me && r[5] >= mf);
+}
+
+let charts = {};
+
+// HISTOGRAM
+function rdHisto(data) {
+  const p = data.map(r => r[14]);
+  const bins = [
+    [0,183.3],[183.3,366.7],[366.7,550],[550,733.3],[733.3,916.7],[916.7,1100],
+    [1100,1283.3],[1283.3,1466.7],[1466.7,1650],[1650,1833.3],[1833.3,2016.7],[2016.7,2200]
+  ];
+  const cnt = bins.map(b => p.filter(v => v >= b[0] && v < b[1]).length);
+  const lbs = bins.map(b => '$' + b[0].toFixed(0) + '-' + b[1].toFixed(0));
+  if (charts.h) charts.h.destroy();
+  const ctx = document.getElementById('chHisto').getContext('2d');
+  const g = ctx.createLinearGradient(0,0,0,280);
+  g.addColorStop(0,'rgba(27,73,101,.8)'); g.addColorStop(1,'rgba(98,182,203,.3)');
+  charts.h = new Chart(ctx, {
+    type:'bar',
+    data:{labels:lbs, datasets:[{label:'Conductores', data:cnt, backgroundColor:g, borderColor:'rgba(27,73,101,1)', borderWidth:1, borderRadius:3}]},
+    options:{responsive:true, maintainAspectRatio:true, aspectRatio:1.8,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>ctx.parsed.y+' conductores'}}},
+      scales:{x:{ticks:{font:{size:9}, maxRotation:40}}, y:{beginAtZero:true, ticks:{stepSize:5, font:{size:10}}}}}
+  });
+}
+
+// BOXPLOT
+function rdBox(data) {
+  const p = data.map(r => r[14]).sort((a,b)=>a-b);
+  const n = p.length;
+  const mn = p[0], mx = p[n-1];
+  const q1 = p[Math.floor(n*.25)], q3 = p[Math.floor(n*.75)];
+  const md = n%2===0 ? (p[n/2-1]+p[n/2])/2 : p[Math.floor(n/2)];
+  const rng = mx - mn || 1;
+  const pc = v => (v-mn)/rng*100;
+  ['min','q1','md','q3','mx'].forEach((id,i)=>{
+    const vals = [mn,q1,md,q3,mx];
+    document.getElementById('bpN-'+id).textContent = '$' + vals[i].toFixed(0);
+  });
+  document.getElementById('bpWrap').innerHTML = 
+    '<div class="boxplot-wrap">' +
+    '<div class="ln" style="left:'+pc(mn)+'%;width:'+(pc(mx)-pc(mn))+'%"></div>' +
+    '<div class="wh" style="left:'+pc(mn)+'%"></div>' +
+    '<div class="wh" style="left:'+pc(mx)+'%"></div>' +
+    '<div class="bx" style="left:'+pc(q1)+'%;width:'+(pc(q3)-pc(q1))+'%"></div>' +
+    '<div class="md" style="left:'+pc(md)+'%"></div>' +
+    '<div class="lb" style="left:'+pc(mn)+'%">Mín<br>$'+mn.toFixed(0)+'</div>' +
+    '<div class="lt" style="left:'+pc(q1)+'%">Q1<br>$'+q1.toFixed(0)+'</div>' +
+    '<div class="lt" style="left:'+pc(md)+'%">Med<br>$'+md.toFixed(0)+'</div>' +
+    '<div class="lt" style="left:'+pc(q3)+'%">Q3<br>$'+q3.toFixed(0)+'</div>' +
+    '<div class="lb" style="left:'+pc(mx)+'%">Máx<br>$'+mx.toFixed(0)+'</div></div>';
+}
+
+// SCATTER FARE
+function rdSFare(data) {
+  const pts = data.map(r => ({x:r[5], y:r[14]}));
+  const n = pts.length;
+  const sx = pts.reduce((s,p)=>s+p.x,0), sy = pts.reduce((s,p)=>s+p.y,0);
+  const sxy = pts.reduce((s,p)=>s+p.x*p.y,0), sx2 = pts.reduce((s,p)=>s+p.x*p.x,0);
+  const sl = (n*sxy - sx*sy) / (n*sx2 - sx*sx), ic = (sy - sl*sx)/n;
+  const xm = Math.min(...pts.map(p=>p.x)), xM = Math.max(...pts.map(p=>p.x));
+  const ln = [{x:xm, y:sl*xm+ic}, {x:xM, y:sl*xM+ic}];
+  const nm = pts.filter(p=>p.y>=100), rk = pts.filter(p=>p.y<100);
+  if (charts.sf) charts.sf.destroy();
+  const ctx = document.getElementById('chFare').getContext('2d');
+  charts.sf = new Chart(ctx, {type:'scatter',
+    data:{datasets:[
+      {label:'Conductores', data:nm, backgroundColor:'rgba(27,73,101,.5)', borderColor:'rgba(27,73,101,.8)', pointRadius:4, pointHoverRadius:7},
+      {label:'En riesgo (<$100)', data:rk, backgroundColor:'rgba(230,57,70,.8)', borderColor:'rgba(230,57,70,1)', pointRadius:5, pointHoverRadius:8},
+      {label:'Regresión (pendiente='+sl.toFixed(1)+')', data:ln, type:'line', borderColor:'rgba(6,214,160,.8)', borderWidth:2, pointRadius:0, fill:false, tension:0}
+    ]},
+    options:{responsive:true, maintainAspectRatio:true, aspectRatio:1.6,
+      plugins:{tooltip:{callbacks:{label:ctx=>ctx.dataset.label==='Regresión'?'':ctx.parsed.x.toFixed(2)+' fare \u2192 $'+ctx.parsed.y.toFixed(2)}}},
+      scales:{x:{title:{display:true,text:'Tarifa Promedio por Viaje (USD)',font:{size:10}},ticks:{font:{size:9}}},
+               y:{title:{display:true,text:'Net Profit (USD)',font:{size:10}},ticks:{font:{size:9}}}}}
+  });
+}
+
+// SCATTER HOURS
+function rdSHrs(data) {
+  const pts = data.map(r => ({x:r[3], y:r[14]}));
+  const n = pts.length;
+  const sx = pts.reduce((s,p)=>s+p.x,0), sy = pts.reduce((s,p)=>s+p.y,0);
+  const sxy = pts.reduce((s,p)=>s+p.x*p.y,0), sx2 = pts.reduce((s,p)=>s+p.x*p.x,0);
+  const sl = (n*sxy - sx*sy) / (n*sx2 - sx*sx), ic = (sy - sl*sx)/n;
+  const xm = Math.min(...pts.map(p=>p.x)), xM = Math.max(...pts.map(p=>p.x));
+  const ln = [{x:xm, y:sl*xm+ic}, {x:xM, y:sl*xM+ic}];
+  const nm = pts.filter(p=>p.y>=100), rk = pts.filter(p=>p.y<100);
+  if (charts.sh) charts.sh.destroy();
+  const ctx = document.getElementById('chHrs').getContext('2d');
+  charts.sh = new Chart(ctx, {type:'scatter',
+    data:{datasets:[
+      {label:'Conductores', data:nm, backgroundColor:'rgba(27,73,101,.5)', borderColor:'rgba(27,73,101,.8)', pointRadius:4, pointHoverRadius:7},
+      {label:'En riesgo (<$100)', data:rk, backgroundColor:'rgba(230,57,70,.8)', borderColor:'rgba(230,57,70,1)', pointRadius:5, pointHoverRadius:8},
+      {label:'Regresión (pendiente='+sl.toFixed(3)+')', data:ln, type:'line', borderColor:'rgba(6,214,160,.8)', borderWidth:2, pointRadius:0, fill:false, tension:0}
+    ]},
+    options:{responsive:true, maintainAspectRatio:true, aspectRatio:1.6,
+      plugins:{tooltip:{callbacks:{label:ctx=>ctx.dataset.label==='Regresión'?'':ctx.parsed.x.toFixed(0)+'h \u2192 $'+ctx.parsed.y.toFixed(2)}}},
+      scales:{x:{title:{display:true,text:'Horas Trabajadas por Semana',font:{size:10}},ticks:{font:{size:9}}},
+               y:{title:{display:true,text:'Net Profit (USD)',font:{size:10}},ticks:{font:{size:9}}}}}
+  });
+}
+
+// COST PIE
+function rdCost() {
+  if (charts.cp) charts.cp.destroy();
+  const ctx = document.getElementById('chCost').getContext('2d');
+  charts.cp = new Chart(ctx, {type:'doughnut',
+    data:{labels:['Comisión Uber (67.2%)','Combustible (23.2%)','Mantenimiento (9.6%)'],
+      datasets:[{data:[67.2,23.2,9.6], backgroundColor:['#e63946','#ff9f1c','#62b6cb'], borderWidth:0}]},
+    options:{responsive:true, maintainAspectRatio:true, aspectRatio:1.3, cutout:'55%',
+      plugins:{legend:{position:'bottom', labels:{font:{size:9}, boxWidth:12, padding:6}},
+               tooltip:{callbacks:{label:ctx=>ctx.label+': '+ctx.parsed+'%'}}}}
+  });
+}
+
+// EFFICIENCY
+function rdEff(data) {
+  const grps = {'Baja (\u226438h)':[],'Media (39-48h)':[],'Alta (49-59h)':[],'Muy alta (\u226560h)':[]};
+  data.forEach(r => {
+    const h = r[3];
+    let g = 'Muy alta (\u226560h)';
+    if (h <= 38) g = 'Baja (\u226438h)';
+    else if (h <= 48) g = 'Media (39-48h)';
+    else if (h <= 59) g = 'Alta (49-59h)';
+    grps[g].push(r);
+  });
+  const lbs = Object.keys(grps);
+  const eff = lbs.map(g => {
+    const ps = grps[g].map(r=>r[14]), hs = grps[g].map(r=>r[3]);
+    return Math.round(ps.reduce((s,v)=>s+v,0)/ps.length / (hs.reduce((s,v)=>s+v,0)/hs.length) * 100)/100;
+  });
+  const cnt = lbs.map(g => grps[g].length);
+  if (charts.ef) charts.ef.destroy();
+  const ctx = document.getElementById('chEff').getContext('2d');
+  charts.ef = new Chart(ctx, {type:'bar',
+    data:{labels:lbs.map((l,i)=>l+' (n='+cnt[i]+')'),
+      datasets:[{label:'USD/hora', data:eff,
+        backgroundColor:['rgba(6,214,160,.8)','rgba(42,111,151,.8)','rgba(255,159,28,.8)','rgba(230,57,70,.8)'],
+        borderColor:['#06d6a0','#2a6f97','#ff9f1c','#e63946'], borderWidth:1, borderRadius:4}]},
+    options:{responsive:true, maintainAspectRatio:true, aspectRatio:2.2,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>'$'+ctx.parsed.y.toFixed(2)+' / hora'}}},
+      scales:{x:{ticks:{font:{size:8}}}, y:{beginAtZero:true, title:{display:true, text:'Ganancia por hora (USD)', font:{size:9}}, ticks:{font:{size:9}}}}}
+  });
+}
+
+// TABLE
+let tS = {col:'profit', dir:'desc'};
+function renderTable(data) {
+  const cm = {id:0,age:1,exp:2,hours:3,trips:4,fare:5,profit:14,costs:13,comm:8,rating:9};
+  const ci = cm[tS.col] || 14;
+  const sd = [...data].sort((a,b) => tS.dir==='desc' ? b[ci]-a[ci] : a[ci]-b[ci]);
+  const tb = document.getElementById('tb');
+  tb.innerHTML = sd.map((r,i) => {
+    const p = r[14], risk = p < 100;
+    const rc = i===0?'r1':i===1?'r2':i===2?'r3':'';
+    return '<tr><td><span class="rn '+rc+'">'+(i+1)+'</span></td>' +
+      '<td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td>' +
+      '<td>$'+r[5].toFixed(2)+'</td><td><strong>$'+p.toFixed(2)+'</strong></td>' +
+      '<td>$'+r[13].toFixed(2)+'</td><td>'+r[8]+'%</td><td>'+r[9].toFixed(2)+'</td>' +
+      '<td>'+(risk?'<span class="rb dg">\u26a0 Riesgo</span>':'<span class="rb ok">\u2713 Estable</span>')+'</td></tr>';
+  }).join('');
+  document.querySelectorAll('#dt th .si2').forEach(e=>e.className='fas fa-sort si2');
+  const ci2 = {id:1,age:2,exp:3,hours:4,trips:5,fare:6,profit:7,costs:8,comm:9,rating:10};
+  const idx = ci2[tS.col] || 7;
+  const ths = document.querySelectorAll('#dt th');
+  if (ths[idx]) {
+    const ic = ths[idx].querySelector('.si2');
+    if (ic) ic.className = 'fas fa-sort-'+(tS.dir==='desc'?'down':'up')+' si2 act';
+  }
+}
+window.st = function(col) {
+  if (tS.col === col) tS.dir = tS.dir==='desc'?'asc':'desc';
+  else { tS.col = col; tS.dir = 'desc'; }
+  renderTable(getFiltered());
+};
+
+// TAB TABLE
+document.querySelectorAll('.nv-lk').forEach(t => {
+  t.addEventListener('click', function() {
+    document.querySelectorAll('.nv-lk').forEach(x=>x.classList.remove('act'));
+    this.classList.add('act');
+    const m = {'profit-desc':{col:'profit',dir:'desc'},'profit-asc':{col:'profit',dir:'asc'},
+               'hours-desc':{col:'hours',dir:'desc'},'fare-desc':{col:'fare',dir:'desc'}};
+    tS = m[this.dataset.sort] || {col:'profit',dir:'desc'};
+    renderTable(getFiltered());
+  });
+});
+
+// KPIs
+function updKPIs(data) {
+  const p = data.map(r=>r[14]);
+  const avg = p.reduce((s,v)=>s+v,0)/p.length;
+  const sp = [...p].sort((a,b)=>a-b);
+  const md = sp.length%2===0?(sp[sp.length/2-1]+sp[sp.length/2])/2:sp[Math.floor(sp.length/2)];
+  const mx = Math.max(...p), mn = Math.min(...p);
+  const rk = p.filter(v=>v<100).length;
+  const mxI = ALL_DATA.findIndex(r=>r[14]===mx), mnI = ALL_DATA.findIndex(r=>r[14]===mn);
+  const af = data.reduce((s,r)=>s+r[5],0)/data.length;
+  const ah = data.reduce((s,r)=>s+r[3],0)/data.length;
+  document.getElementById('kp-avg').textContent = '$' + avg.toFixed(2);
+  document.getElementById('kp-avg-s').textContent = 'Mediana: $' + md.toFixed(2);
+  document.getElementById('kp-max').textContent = '$' + mx.toFixed(2);
+  document.getElementById('kp-max-s').textContent = 'Conductor #' + (mxI+1);
+  document.getElementById('kp-min').textContent = '$' + mn.toFixed(2);
+  document.getElementById('kp-min-s').textContent = 'Conductor #' + (mnI+1);
+  document.getElementById('kp-risk').textContent = rk;
+  document.getElementById('kp-risk-s').textContent = (rk/data.length*100).toFixed(1) + '% de conductores';
+  document.getElementById('kp-fare').textContent = '$' + af.toFixed(2);
+  document.getElementById('kp-hrs').textContent = ah.toFixed(2);
+}
+
+// FILTERS
+function applyFilters() {
+  const a = document.getElementById('fAge'), h = document.getElementById('fHrs');
+  const e = document.getElementById('fExp'), f = document.getElementById('fFare');
+  document.getElementById('fAgeL').textContent = a.value;
+  document.getElementById('fHrsL').textContent = h.value;
+  document.getElementById('fExpL').textContent = e.value;
+  document.getElementById('fFareL').textContent = '$'+parseFloat(f.value).toFixed(2);
+  const fd = getFiltered();
+  document.getElementById('fCnt').textContent = fd.length + ' conductores';
+  updKPIs(fd);
+  rdHisto(fd);
+  rdBox(fd);
+  rdSFare(fd);
+  rdSHrs(fd);
+  rdEff(fd);
+  renderTable(fd);
+}
+function resetFilters() {
+  document.getElementById('fAge').value = 59;
+  document.getElementById('fHrs').value = 69;
+  document.getElementById('fExp').value = 10;
+  document.getElementById('fFare').value = 3.39;
+  applyFilters();
+}
+
+// LOAD EXCEL
+function loadExcel(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  document.getElementById('ldr').classList.add('act');
+  const rdr = new FileReader();
+  rdr.onload = function(e) {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const j = XLSX.utils.sheet_to_json(ws, {header:1});
+      if (j.length < 2) { alert('Excel sin datos'); document.getElementById('ldr').classList.remove('act'); return; }
+      const nr = j.slice(1).filter(r=>r[0]!==null && r[0]!=='');
+      RAW_DATA.length = 0; ALL_DATA.length = 0;
+      if (nr[0].length >= 15) {
+        nr.forEach(r => { RAW_DATA.push(r.slice(0,11).map(v=>+v||0)); ALL_DATA.push(r.slice(0,15).map(v=>+v||0)); });
+      } else {
+        nr.forEach(r => { const raw = r.slice(0,11).map(v=>+v||0); RAW_DATA.push([...raw]); ALL_DATA.push([...raw, ...computeDerived(raw)]); });
+      }
+      initAll();
+      document.getElementById('ldr').classList.remove('act');
+      document.getElementById('uz').classList.add('has-file');
+      document.getElementById('uz').querySelector('p').innerHTML = '<strong>Archivo cargado:</strong> ' + file.name + ' (' + ALL_DATA.length + ' registros)';
+    } catch(err) { alert('Error: '+err.message); document.getElementById('ldr').classList.remove('act'); }
+  };
+  rdr.readAsArrayBuffer(file);
+}
+
+// INIT
+function initAll() {
+  applyFilters();
+  rdCost();
+}
+initAll();
+</script>
+</body>
+</html>
